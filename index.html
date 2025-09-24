@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glassy File Drop</title>
+<style>
+/* Reset */
+html, body {
+  width:100%; height:100%; margin:0; padding:0;
+  background:#000; overflow:hidden; font-family: "Segoe UI", Arial, sans-serif;
+}
+canvas { position:fixed; top:0; left:0; width:100%; height:100%; z-index:0; }
+
+/* Center container */
+body {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  position:relative; z-index:1;
+}
+
+/* Glassy panel */
+#dropArea {
+  width:60%; max-width:600px; min-height:200px;
+  border:2px dashed rgba(255,255,255,0.4);
+  border-radius:20px;
+  background:rgba(255,255,255,0.08);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+  display:flex; justify-content:center; align-items:center;
+  color:#fff; font-size:20px; text-align:center; cursor:pointer;
+  padding:20px; margin-bottom:20px;
+  transition:0.3s;
+}
+#dropArea:hover {
+  border-color:#00d4ff;
+  background:rgba(255,255,255,0.15);
+}
+
+/* Buttons */
+button {
+  padding:12px 24px; margin:8px;
+  border:none; border-radius:12px;
+  cursor:pointer; font-weight:600; font-size:15px;
+  background:rgba(255,255,255,0.15);
+  color:#fff;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:all 0.3s;
+}
+button:hover {
+  background:rgba(0,212,255,0.3);
+  transform:translateY(-2px);
+  box-shadow:0 4px 20px rgba(0,212,255,0.4);
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+
+<div id="dropArea">Drag & Drop a File Here</div>
+<div>
+  <button id="downloadBtn">Download File</button>
+</div>
+
+<script>
+/* ===== Warp Speed Starfield Background ===== */
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let stars = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+class Star {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.x = (Math.random() - 0.5) * canvas.width;
+    this.y = (Math.random() - 0.5) * canvas.height;
+    this.z = Math.random() * canvas.width;
+  }
+  update() {
+    this.z -= 10; // speed
+    if (this.z <= 0) {
+      this.reset();
+      this.z = canvas.width;
+    }
+  }
+  draw() {
+    let sx = (this.x / this.z) * canvas.width/2 + canvas.width/2;
+    let sy = (this.y / this.z) * canvas.height/2 + canvas.height/2;
+    let r = (1 - this.z / canvas.width) * 3;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI*2);
+    ctx.fillStyle = "white";
+    ctx.fill();
+  }
+}
+for (let i=0;i<500;i++){ stars.push(new Star()); }
+
+function animate(){
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for (let s of stars){
+    s.update();
+    s.draw();
+  }
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* ===== File Drop Logic ===== */
+const dropArea = document.getElementById('dropArea');
+let fileLocked = false;
+
+// Restore if already uploaded
+const saved = localStorage.getItem('uploadedFile');
+if(saved){
+  dropArea.textContent = "✅ File already uploaded! Drop area locked.";
+  fileLocked = true;
+}
+
+// Prevent defaults
+['dragenter','dragover','dragleave','drop'].forEach(eventName => {
+  dropArea.addEventListener(eventName, e => e.preventDefault());
+});
+
+// Drop handler
+dropArea.addEventListener('drop', e => {
+  if(fileLocked) return;
+  const files = e.dataTransfer.files;
+  if(files.length===0) return;
+
+  const file = files[0];
+  const reader = new FileReader();
+  reader.onload = function(evt){
+    localStorage.setItem('uploadedFile', JSON.stringify({
+      name:file.name, content:evt.target.result
+    }));
+    dropArea.textContent = "✅ File uploaded! Drop area locked.";
+    fileLocked = true;
+  };
+  reader.readAsDataURL(file);
+});
+
+// Download handler
+document.getElementById('downloadBtn').addEventListener('click',()=>{
+  const saved = localStorage.getItem('uploadedFile');
+  if(!saved){ alert("No file to download"); return; }
+  const fileObj = JSON.parse(saved);
+  const a=document.createElement('a');
+  a.href=fileObj.content; a.download=fileObj.name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+});
+
+// Remove handler
+document.getElementById('removeBtn').addEventListener('click',()=>{
+  localStorage.removeItem('uploadedFile');
+  dropArea.textContent="Drag & Drop a File Here";
+  fileLocked=false;
+});
+</script>
+
+</body>
+</html>
